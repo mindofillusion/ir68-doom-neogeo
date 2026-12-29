@@ -1,70 +1,75 @@
-# IR68 · Un moteur à portails sur Neo Geo
+# Peut-on faire tourner Doom sur une Neo Geo ?
 
-**R23 · Fin de la preuve de concept** &nbsp; | &nbsp; [ROM Galerie 68](https://github.com/mindofillusion/ir68-doom-neogeo/releases/download/r23/Galerie-R23.neo) &nbsp; | &nbsp; [Comment ça marche](docs/moteur.md) &nbsp; | &nbsp; [Résultats et limites](docs/mesures.md)
+| PC · Chocolate Doom | Neo Geo · IR68 R23 |
+|:---:|:---:|
+| ![Départ d’E1M1 sur PC face au bassin bleu](docs/depart-pc.png) | ![Même point de départ sur Neo Geo sous Geolith](docs/depart-neogeo.png) |
+| 320 × 200 | 320 × 224 |
 
-![Galerie 68, capture du jeu sous Geolith](docs/galerie.png)
+*Même WAD, même point de départ dans E1M1, même direction. Les deux captures sont entières, sans recadrage.*
 
-Le projet explore une question précise. Peut-on parcourir à la manette un niveau à la première personne, avec sols, plafonds, murs texturés et combats, sur un Motorola 68000 à 12 MHz et le matériel graphique de la Neo Geo ?
+**Oui, le premier niveau est jouable jusqu’à la sortie.** On peut faire le détour pour ramasser le fusil, prendre le monte-charge et affronter les six ennemis. Sur les deux parcours complets testés sous Geolith, la Neo Geo affiche en moyenne un peu moins de 15 images par seconde. On visait 20.
 
-Le programme associe du Rust `no_std`, le compilateur IR68, des routines 68000 et un petit pilote Z80. La carte et les ressources sont préparées sur l’ordinateur. La console déplace le joueur, traverse les ouvertures, choisit les texels, résout les masques de profondeur et construit les bandes vidéo pendant la partie.
+Le point de départ du projet, c’est **[Doom8088ST](https://github.com/FrenkelS/Doom8088ST) de [Frenkel Smeijers](https://github.com/FrenkelS)**. Pour les premiers essais sur 68000, on a repris sa façon de dessiner les murs colonne par colonne. Mais sur Neo Geo, comment afficher toute la pièce, sol et plafond compris, avec des sprites ?
 
-## Deux façons de l’essayer
+On a fini par découper l’écran en 80 bandes verticales. À chaque mouvement, le 68000 détermine ce qu’on voit à travers les portes, lit les textures et compose les bandes à afficher. Aucune vue ni tuile du niveau n’est préparée à l’avance.
 
-### Jouer tout de suite
+[Essayer Galerie 68](https://github.com/mindofillusion/ir68-doom-neogeo/releases/download/r23/Galerie-R23.neo) · [Découvrir le moteur](docs/moteur.md) · [Consulter les mesures](docs/mesures.md) · [Reconstruire la ROM](docs/construction.md)
 
-**Galerie 68** est la cartouche publique autonome. Elle contient trois salles, six drones, une arme, des dégâts et une sortie. Les dessins, textures et salles de cette démonstration sont générés par [arena.py](arena.py). Elle utilise le même programme que l’expérience sur E1M1. Elle n’intègre aucune carte, texture, animation, musique ou donnée sonore de DOOM.
+## Quelle ROM contient le premier niveau ?
 
-Charger [Galerie-R23.neo](https://github.com/mindofillusion/ir68-doom-neogeo/releases/download/r23/Galerie-R23.neo) dans un émulateur compatible avec les cartouches `.neo` à banques de 8 Mio. Les essais ont été effectués sous Geolith en mode MVS. Fournir son propre BIOS. Insérer un crédit et lancer la partie selon les réglages de l’émulateur.
+**La cartouche E1M1 contient directement le niveau.** Le WAD ne sert qu’à la construction. Une fois la ROM créée, on peut la charger seule dans l’émulateur. C’est cette version qu’on voit à droite en haut de page et ci-dessous.
+
+![Un soldat face au joueur dans le secteur 60 d’E1M1 sur Neo Geo](docs/e1m1-r23.png)
+
+*Face à un soldat dans le secteur 60. Les quatre soldats et les deux démons utilisent les images du WAD, adaptées à la palette du moteur.*
+
+Le [code de Doom publié par id Software](https://github.com/id-Software/DOOM) et les données du jeu sont distribués séparément. Nous n’avons pas trouvé d’autorisation de republier la carte et les graphismes dans une cartouche convertie. C’est pourquoi la ROM proposée au téléchargement contient **Galerie 68**, une petite démo originale qui fait tourner le même programme.
+
+### Construire sa cartouche E1M1
+
+Depuis la racine du dépôt, avec Python 3.10 ou plus récent et les archives `program.zip` et `alphabet.zip` fournies, lancez la commande suivante. Sous Windows, vous pouvez remplacer `python3` par `py -3`.
+
+```sh
+python3 -B build.py --wad "/chemin/vers/doom1.wad" --output ../IR68-E1M1-R23.neo
+```
+
+**Vérifiez votre WAD avant de commencer.** La R23 accepte uniquement le fichier utilisé pour les essais, un PWAD de 36 cartes et de 14 445 628 octets. Malgré son nom, il diffère du fichier de la version shareware. Le constructeur vérifie son empreinte SHA-256.
+
+```text
+77cd3852b5f7114ec64a07a1b1ef1f734736a13bbd186477c9111a7dd8c55f82
+```
+
+Les portes, le monte-charge et les banques de mémoire dépendent de cette version de la carte. Le [guide de construction](docs/construction.md) explique comment vérifier le résultat.
+
+### Essayer Galerie 68 sans WAD
+
+![Galerie 68 sur Neo Geo sous Geolith](docs/galerie.png)
+
+Téléchargez [Galerie-R23.neo](https://github.com/mindofillusion/ir68-doom-neogeo/releases/download/r23/Galerie-R23.neo) et ouvrez-la dans Geolith en mode MVS avec votre BIOS. Vous pouvez aussi utiliser un émulateur qui accepte les cartouches `.neo` avec 8 Mio de mémoire programme à banques commutables. Insérez un crédit et démarrez la partie.
+
+Visez le premier drone et maintenez **A** en avançant. Traversez les trois salles jusqu’au milieu de la salle verte. Si **NIVEAU FINI** apparaît alors que le compteur indique seulement deux cibles sur six, c’est normal. Il suffit de rejoindre la sortie.
 
 | Commande du joueur 1 | Action |
 |---|---|
 | Haut / bas | Avancer / reculer |
 | Gauche / droite | Tourner |
 | C + gauche / droite | Pas latéral |
-| A | Tirer, ou frapper à courte portée à vide |
+| A | Tirer ou, à court de munitions, frapper au corps à corps |
 | B | Recommencer immédiatement |
-| D | Changer d’arme après avoir ramassé le fusil dans le niveau importé |
+| D | Changer d’arme après avoir ramassé le fusil dans E1M1 |
 
-Pour une première partie, viser le drone en face, maintenir A, avancer vers la salle verte puis traverser sa partie centrale. Le compteur CIBLES n’a pas à atteindre six pour sortir. Le message **NIVEAU FINI** confirme la victoire. Rester devant un adversaire permet de voir l’effet des dégâts.
+## Où s’arrête cette expérience ?
 
-### Construire une cartouche localement
+Seul E1M1 a été adapté. Les deux parcours ont couvert les 76 secteurs accessibles. Les six portes s’ouvrent automatiquement et le monte-charge dessert deux hauteurs. On peut ramasser des bonus et de l’armure, subir des dégâts, mourir et recommencer. Les ennemis se déplacent et tirent, mais on les voit toujours de face. Le fusil change les dégâts et les munitions, tout en gardant le dessin du pistolet. Les combats, la physique et les déclencheurs restent simplifiés.
 
-Télécharger les sources avec les deux archives `program.zip` et `alphabet.zip`. Le constructeur utilise uniquement la bibliothèque standard de Python 3.10 ou plus récent. La sortie doit être un fichier neuf. Aucun téléchargement, accès réseau ou BIOS n'est nécessaire pour la construction.
+## Pour aller voir le code
 
-```sh
-python3 -B build.py --output Galerie.neo
-```
+- [La boucle de jeu en Rust](src/view.rs) lit la manette et gère les objets, les adversaires et les combats. [view.s](src/view.s) en donne la version assembleur utilisable pour la reconstruction.
+- [Le rendu 68000](src/ratio.s) parcourt les secteurs et dessine la scène. [startup.s](src/startup.s) s’occupe du démarrage, de l’affichage et des compteurs. [Le Z80](src/effects.asm) joue les bruitages.
+- [build.py](build.py) réunit le programme et le niveau choisi. Pour changer le plan de Galerie 68 ou redessiner ses drones, commencez par [arena.py](arena.py).
 
-Sous Windows, remplacer `python3` par `py -3` si nécessaire.
+## Crédits
 
-Le second mode importe **E1M1** depuis une copie locale compatible fournie par le joueur. Le programme extrait les ressources dont il a besoin. Il ne faut publier ni cette entrée ni les sorties contenant ses données sans les droits correspondants.
+Merci à **Frenkel Smeijers** pour [Doom8088](https://github.com/FrenkelS/Doom8088) et son adaptation au Motorola 68000, [Doom8088ST, dans la révision étudiée](https://github.com/FrenkelS/Doom8088ST/tree/1b359d393c3cb51251e36e817ea349c0b7f33630). **id Software** a créé [Doom](https://github.com/id-Software/DOOM). La capture PC provient de [Chocolate Doom](https://github.com/chocolate-doom/chocolate-doom). Le moteur Neo Geo a été développé avec [IR68](https://github.com/mindofillusion/ir68) et testé sous Geolith.
 
-```sh
-python3 -B build.py --wad "/chemin/vers/doom1.wad" --output Partie-locale.neo
-```
-
-Le fichier d’étude est un **PWAD de 14 445 628 octets**, avec 36 cartes. Son nom sur disque ne permet pas de reconnaître sa version. Le constructeur exige l’empreinte SHA-256 suivante.
-
-```text
-77cd3852b5f7114ec64a07a1b1ef1f734736a13bbd186477c9111a7dd8c55f82
-```
-
-Un autre fichier, y compris le WAD shareware habituel, est refusé. Les identifiants des secteurs, les tailles des banques et le traitement des mécanismes sont propres à cette entrée. Retirer le contrôle d’empreinte ne rendrait pas un autre WAD compatible.
-
-## Jusqu’où va le portage ?
-
-La partie locale comporte six adversaires, du tir, des dégâts, des bonus, une armure, deux modes d’arme, six portes automatiques, un monte-charge à deux positions, une défaite, une sortie et la reprise. Deux parcours automatisés couvrent les 76 secteurs accessibles recensés. Les personnages emploient des poses frontales animées. L’intelligence artificielle, la physique, les armes et les déclencheurs restent simplifiés. Le second mode d’arme conserve le dessin du premier dans le viseur.
-
-Le niveau a servi à mesurer les limites de la machine. **Les 20 images de jeu par seconde ne sont pas tenues.** Voir les [mesures](docs/mesures.md) avant de comparer avec le rythme de balayage de la console. Le POC s’arrête à cette révision.
-
-## Lire ou reconstruire le programme
-
-- [src/view.rs](src/view.rs) contient la boucle de jeu, les commandes, les objets, les acteurs et la logique de combat.
-- [src/ratio.s](src/ratio.s) contient le parcours des secteurs et le rendu 68000. [src/view.s](src/view.s) est la sortie assembleur rendue autonome pour la reconstruction.
-- [src/startup.s](src/startup.s) gère le démarrage, le changement de page et le HUD. [src/effects.asm](src/effects.asm) pilote les bruitages.
-- [build.py](build.py) relie le programme au contenu choisi. [docs/moteur.md](docs/moteur.md) détaille les tables, la mémoire et le chemin d’un pixel.
-- [docs/construction.md](docs/construction.md) décrit les outils, les commandes et les limites de reproductibilité.
-
-## Périmètre de publication
-
-Projet technique indépendant, sans affiliation avec id Software ou SNK. DOOM et Neo Geo appartiennent à leurs titulaires respectifs. Le [dépôt historique du code de DOOM](https://github.com/id-Software/DOOM) distingue le code et les données de jeu. Aucun BIOS, WAD ou fichier de portage commercial n’accompagne cette publication. Aucune licence générale de réutilisation n’est ajoutée à ce dépôt.
+Ce projet indépendant n’est affilié ni à id Software ni à SNK. Doom et Neo Geo appartiennent à leurs titulaires respectifs. Le dépôt ne fournit ni WAD ni BIOS et n’ajoute aucune licence générale de réutilisation.

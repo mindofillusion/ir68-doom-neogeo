@@ -1,17 +1,40 @@
-# Construire la ROM et lire les sources
+# Construire sa cartouche Neo Geo
 
-[Accueil](../README.md) · [Moteur](moteur.md) · [Banc de mesure](mesures.md)
+[Accueil](../README.md) · [Moteur](moteur.md) · [Mesures](mesures.md)
 
-## Depuis les fichiers prêts à assembler
+## Essayer le moteur avec Python
 
-Python 3.10+ avec la bibliothèque standard suffit pour réunir les fichiers. Utiliser un dossier de sortie hors du dépôt. Les commandes suivantes partent de la racine du dépôt sous Linux.
+Si vous voulez simplement jouer, vous pouvez [télécharger Galerie 68](https://github.com/mindofillusion/ir68-doom-neogeo/releases/download/r23/Galerie-R23.neo). Pour fabriquer la ROM vous-même, récupérez le dépôt avec ses deux archives, `program.zip` et `alphabet.zip`. Laissez-les telles quelles. Python 3.10 ou plus récent suffit, sans paquet supplémentaire, connexion réseau ou BIOS.
+
+Placez-vous à la racine du dépôt. Sous Linux, lancez ces commandes.
 
 ```sh
 mkdir -p ../sorties
 python3 -B build.py --output ../sorties/Galerie.neo
 ```
 
-Le script refuse de remplacer un fichier existant et demande que les assertions Python soient actives. Les deux archives fournies ont des rôles différents.
+Sous Windows, vous pouvez créer le dossier `sorties` à côté du dépôt et remplacer `python3` par `py -3`. Choisissez un nom de sortie libre et laissez les assertions Python actives. Le script refuse d’écraser une cartouche existante.
+
+## Intégrer E1M1 directement dans la ROM
+
+Si votre WAD correspond à [l’empreinte indiquée dans le README](../README.md), utilisez le même programme avec l’option `--wad`.
+
+```sh
+python3 -B build.py --wad "/chemin/vers/doom1.wad" --output ../sorties/IR68-E1M1-R23.neo
+```
+
+Le constructeur lit E1M1, convertit les textures et les animations, puis range les données dans les banques de la cartouche. **Le WAD peut rester sur l’ordinateur.** À partir de là, seul le fichier `.neo` est à charger dans l’émulateur avec votre BIOS.
+
+Le nom du WAD ne suffit pas pour savoir si l’import fonctionnera. Les numéros de secteur utilisés par les portes et le monte-charge, ainsi que la place disponible pour les textures, dépendent du fichier étudié. Un autre WAD, même celui de la version shareware, demandera une adaptation du constructeur. Conservez le WAD et les ROM qui en reprennent le contenu hors du dépôt.
+
+Le script affiche l’empreinte SHA-256 du résultat. Les deux cartouches de référence font chacune 11 800 576 octets.
+
+| Cartouche | SHA-256 |
+|---|---|
+| Galerie 68 | `7e696eb01c5b795ca39042507e78878385149b98056e7cd4be5150d0cbc4b2ee` |
+| E1M1 | `b341051644fc51c449fdb91e6580b535f10cdcc158af3a53039f944d688ad2a5` |
+
+## Quel fichier modifier ?
 
 | Entrée | Contenu |
 |---|---|
@@ -24,35 +47,27 @@ Le script refuse de remplacer un fichier existant et demande que les assertions 
 | planes.py et axes.py | Coefficients et corrections de projection |
 | actors.py | Répartition des poses animées entre deux banques |
 
-La voie locale est volontairement limitée à un fichier précis. Toutes les valeurs spécifiques aux mécanismes de cette carte sont liées à cet ordre de secteurs. Le constructeur ne sert pas de lecteur de fichiers inconnus. Le WAD et les cartouches locales doivent rester en dehors du dépôt.
+Pour déplacer une salle ou modifier les drones de Galerie 68, éditez [arena.py](../arena.py) et relancez la première commande avec un nouveau nom de fichier. Pour modifier le rendu, commencez par [ratio.s](../src/ratio.s) et réassemblez le programme.
 
-## Depuis les sources assembleur
+## Réassembler le programme 68000 et le pilote Z80
 
-Il faut Bash, Python 3, GNU binutils pour m68k, l’assembleur vasm en syntaxe Motorola et Pasmo pour le Z80. Les outils externes ne sont pas inclus. Si les noms d’exécutables diffèrent, définir les variables `CROSS_COMPILE` (préfixe, avec tiret final), `VASM` et `PASMO`.
+Il vous faut Bash, Python 3, GNU binutils pour m68k, vasm en syntaxe Motorola et Pasmo pour le Z80. Si vos exécutables portent d’autres noms, adaptez les variables `CROSS_COMPILE` (préfixe avec le tiret final), `VASM` et `PASMO`. Le dossier de sortie du script de réassemblage doit être neuf.
 
 ```sh
 bash src/rebuild.sh ../objets-r23
 python3 -B build.py --program ../objets-r23/Viewer.neo --output ../sorties/Galerie-source.neo
 ```
 
-Le premier argument de rebuild.sh doit être un dossier qui n’existe pas. Le script y assemble view.s et ratio.s, applique le plan mémoire map.ld, déduit les points d’entrée de la table des symboles puis assemble le démarrage et le pilote Z80. Le programme autonome obtenu est encore dépourvu de niveau. L’option `--program` l’injecte dans la même chaîne que le programme fourni.
+[rebuild.sh](../src/rebuild.sh) assemble `view.s` et `ratio.s`, puis utilise [map.ld](../src/map.ld) pour placer le code en mémoire. L’éditeur de liens contrôle les limites et rejette les données modifiables inattendues. Le script retrouve ensuite les points d’entrée dans la table des symboles et assemble le démarrage et le pilote Z80.
 
-Le script de construction n’exécute aucun émulateur.
+À ce stade, `Viewer.neo` ne contient encore aucun niveau. L’option `--program` permet à `build.py` de l’utiliser à la place du programme fourni. Vous pouvez la combiner avec `--wad` pour construire E1M1. Ces commandes ne lancent aucun émulateur.
 
-## Où intervient Rust ?
+## Que se passe-t-il si je modifie le Rust ?
 
-Le code d’origine est dans [view.rs](../src/view.rs). Il repose sur les fonctions d’entrée, de couverture et d’arithmétique fixe de l’atelier IR68. Le programme cible utilise la sortie du compilateur et les noyaux 68000 spécialisés. Les inclusions assembleur sont livrées pour que la reconstruction soit possible sans accès à l’atelier privé.
-
-Pour vérifier les types et produire les métadonnées Rust avec les fonctions autonomes de [portable.rs](../src/portable.rs), utiliser une version récente de rustc, par exemple 1.85.1.
+La boucle de jeu est écrite en Rust `no_std` dans [view.rs](../src/view.rs). Elle utilise les fonctions de gestion des entrées, de couverture et d’arithmétique fixe d’IR68. Vous pouvez en vérifier les types et générer les métadonnées avec [portable.rs](../src/portable.rs) et une version récente de rustc, par exemple 1.85.1.
 
 ```sh
 rustc --edition 2021 --crate-type lib --cfg 'feature="standalone"' -C panic=abort -O --emit=metadata src/view.rs -o ../sorties/view.rmeta
 ```
 
-Cette commande ne génère pas une cartouche. La version publique reproduit le programme à partir de l’assembleur exporté. Les modifications de view.rs ne se répercutent pas automatiquement sur view.s. Régénérer ce dernier depuis le Rust demande le backend m68k de l’atelier, ses corrections des registres d’adresse et des indicateurs de condition, puis les spécialisations IR68. Le [compilateur public IR68](https://github.com/mindofillusion/ir68) illustre la compilation de routines isolées. Cette version ne constitue pas à elle seule la chaîne complète du POC.
-
-## Pourquoi cette organisation ?
-
-Le jeu tient dans les banques de la console grâce à des choix effectués au moment de la construction. Le constructeur compte les matériaux possibles, tient compte de la hauteur des sols, encode des colonnes de texture cycliques et vérifie les limites. Il ne consulte aucun enregistrement des parties. Le moteur peut choisir une autre trajectoire à chaque exécution.
-
-Pour modifier seulement la démonstration publique, travailler sur arena.py et générer un nouveau fichier. Pour modifier le noyau de rendu, partir de src/ratio.s puis réassembler. Le script d’édition de liens impose les bornes du code et rejette les données modifiables inattendues.
+**Modifier `view.rs` ne met pas à jour `view.s`.** La reconstruction publique part de la sortie assembleur fournie. Pour la régénérer depuis Rust, il faut la chaîne m68k de l’atelier, ses corrections des registres d’adresse et des indicateurs de condition, puis les spécialisations IR68. Le [compilateur public IR68](https://github.com/mindofillusion/ir68) permet d’étudier la compilation de routines isolées. La chaîne complète utilisée pour la R23 reste nécessaire pour cette dernière étape.
