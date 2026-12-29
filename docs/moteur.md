@@ -1,16 +1,24 @@
-# Comment dessiner une pièce avec des sprites ?
+# Moteur de rendu Neo Geo
 
 [Accueil](../README.md) · [Construction](construction.md) · [Mesures](mesures.md)
 
-## Des colonnes de Doom8088ST aux bandes de la Neo Geo
+| Composant | Rôle |
+|---|---|
+| [Rust et IR68](../src/view.rs) | Entrées, déplacements, collisions, objets, combats |
+| [Motorola 68000 à 12 MHz](../src/ratio.s) | Visibilité, projection, textures et composition des bandes |
+| [Sprites Neo Geo](../src/startup.s) | 80 bandes de 4 pixels, deux pages vidéo |
+| Couche FIX | Compteurs et messages |
+| [Z80](../src/effects.asm) | Bruitages |
 
-Les premiers essais reprenaient le dessin des colonnes de [Doom8088ST de Frenkel Smeijers](https://github.com/FrenkelS/Doom8088ST/tree/1b359d393c3cb51251e36e817ea349c0b7f33630). Sur une mire de 60 × 130 avec deux textures de test, on est passé de 744 900 à 448 260 cycles pour les colonnes en regroupant les opérations et en utilisant la retenue pour faire avancer la texture. C’était encourageant. Il restait à afficher le résultat sur Neo Geo.
+## Pourquoi 80 bandes ?
 
-Une idée assez simple consistait à donner un sprite à chaque morceau de mur. On a fait le calcul sur 367 vues, en arrondissant chaque longueur au multiple de 16 pixels supérieur sans réduction verticale. Dans 149 vues, au moins une ligne aurait dépassé la limite de 96 sprites. La plus chargée en aurait demandé 149.
+Les premiers tests portaient sur le dessin des colonnes de [Doom8088ST de Frenkel Smeijers](https://github.com/FrenkelS/Doom8088ST/tree/1b359d393c3cb51251e36e817ea349c0b7f33630). Sur une mire de 60 × 130 avec deux textures, le coût des colonnes est passé de 744 900 à 448 260 cycles en regroupant les opérations et en utilisant la retenue pour avancer dans la texture.
 
-On a donc fixé le nombre de bandes à 80, quelle que soit la pièce. Une même bande peut montrer le plafond, le haut d’une porte, le mur de la pièce suivante et le sol à nos pieds. C’est le 68000 qui détermine où chacun commence et finit.
+Sur Neo Geo, attribuer un sprite à chaque morceau de mur pose un problème dans les pièces chargées. Sur 367 vues d’essai, **149 auraient dépassé la limite de 96 sprites par ligne**. La pire en aurait demandé 149 sur une seule ligne. Cette estimation arrondit les longueurs au multiple de 16 pixels supérieur sans réduction verticale.
 
-## Que voit-on à travers la porte ?
+La R23 découpe les 320 pixels de l’écran en 80 bandes fixes. Une seule bande peut contenir le plafond, le linteau d’une porte, le mur de la pièce suivante et le sol aux pieds du joueur. Le nombre de bandes reste le même dans le plus étroit des couloirs et dans la salle la plus chargée.
+
+## Parcours des secteurs
 
 Après avoir lu la manette, le moteur met à jour la position et l’angle du joueur. Un tour vaut 256 unités et la rotation avance par pas de quatre, soit 64 orientations. Une grille permet d’écarter les objets éloignés. Le moteur garde les commandes de dessin en RAM et marque les colonnes dont il faudra connaître la profondeur pour dessiner un objet ou vérifier un tir.
 
@@ -18,13 +26,13 @@ Au départ, toute la hauteur d’une colonne est visible. Un mur plein arrête l
 
 Les extrémités des arêtes projetées à l’écran délimitent des groupes de colonnes qui voient les mêmes arêtes candidates. Le moteur partage les calculs géométriques tant que c’est possible. Quand deux colonnes demandent des traitements différents, il reprend les divisions et les comparaisons de profondeur pour chacune.
 
-## Où lire la texture ?
+## Échantillonnage des textures
 
 Pour un mur, le point d’intersection donne la colonne à lire dans la texture. La profondeur donne le pas vertical. Une copie cyclique des colonnes facilite la répétition du motif. Le 68000 traite séparément les murs proches, les portions de colonne et les cas où il faut conserver la profondeur.
 
 Pour le sol et le plafond, le calcul dépend de la hauteur par rapport au regard et de la ligne à dessiner. Les composantes du rayon ont 12 bits de fraction (Q12). Le facteur de projection entier est plafonné à 32 767. Le moteur ajoute l’origine de la texture pendant le rendu et ramène chaque coordonnée dans une période de 64 texels.
 
-On peut préparer des **produits de projection** sans connaître la position du joueur. Les tables ne contiennent ni couleurs, ni indices de tuiles, ni images de la partie.
+Les produits de projection peuvent être calculés à l’avance, indépendamment de la position du joueur. Le 68000 calcule les vues et compose les tuiles du niveau pendant la partie. Les tables ne contiennent ni couleurs, ni indices de tuiles, ni images de la partie.
 
 - Pour les hauteurs fréquentes, une lecture directe remplace la multiplication. Quand la table ne couvre qu’une partie des lignes, le moteur vérifie les bornes avant de lire.
 - Pour tenir en mémoire, certaines tables ne gardent que 33 orientations. Une réflexion échange les composantes et inverse le numéro de colonne. Deux bits de correction par axe compensent l’arrondi en Q12. En dehors des plages couvertes, le moteur refait le calcul complet.
@@ -39,7 +47,7 @@ On peut préparer des **produits de projection** sans connaître la position du 
 
 Les quatre plages représentent 96 coefficients de deux octets par rayon de référence, soit 30 720 octets pour 160 rayons. Sur chaque bloc de 512 octets, les permutations n’en occupaient que 128. Les 384 octets libres accueillent exactement deux séries de 192 octets. On conserve ainsi la même taille de cartouche.
 
-## Comment les bandes arrivent-elles à l’écran ?
+## Affichage et palettes
 
 Le moteur calcule **80 × 84 échantillons** pour une sortie de 320 × 224 pixels. Les compteurs occupent la couche FIX. Deux pages de 80 bandes de sprites se relaient pour la scène. Chaque bande contient 14 entrées SCB1 de six échantillons verticaux chacune. Pendant que la console affiche une page, le processeur prépare l’autre et demande le changement de page à l’interruption vidéo.
 
@@ -47,15 +55,15 @@ Galerie 68 et E1M1 utilisent les mêmes 2 Mio de motifs graphiques. Ces motifs r
 
 Le prix de cette méthode se voit dans les [captures de départ](../README.md). La palette est ramenée à seize familles de quatre intensités, et deux bandes voisines partagent des attributs de couleur. On perd une partie des nuances du jeu PC, en particulier dans les zones sombres.
 
-## Comment se déroule un combat ?
+## Animation et combats
 
-Les quatre soldats et les deux démons ont chacun leur rythme d’animation. Les poses A à D servent à marcher, E et F à tirer. Le constructeur décode les douze images frontales colonne par colonne en conservant la transparence. Il les place à la fin des deux premières banques commutables. Chaque pose a ses dimensions et son point d’ancrage. La zone que le joueur peut toucher reste stable d’une pose à l’autre.
+Les quatre soldats zombies et les deux Imps ont chacun leur rythme d’animation. Les poses A à D servent à marcher, E et F à tirer. Le constructeur décode les douze images frontales colonne par colonne en conservant la transparence. Il les place à la fin des deux premières banques commutables. Chaque pose a ses dimensions et son point d’ancrage. La zone que le joueur peut toucher reste stable d’une pose à l’autre.
 
 Le tir du joueur est instantané. Le moteur choisit une cible dans le viseur en tenant compte de la profondeur. Il faut deux impacts au pistolet ou un au fusil. À court de munitions, on ne peut frapper qu’à 72 unités ou moins.
 
 Une attaque ennemie retire huit points, dont trois au plus peuvent être absorbés par l’armure. On peut voir un ennemi tirer sans subir de dégâts si un obstacle bloque le tir ou si la cible est trop loin. Les adversaires patrouillent à proximité et n’attaquent que lorsqu’ils sont projetés à l’écran. La R23 ne simule ni poursuite hors champ ni trajectoire complète des projectiles.
 
-## Où trouver les données en mémoire ?
+## Plan mémoire du 68000
 
 | Zone | Rôle |
 |---|---|
