@@ -1,0 +1,17 @@
+*.wad
+*.WAD
+*.neo
+*.rom
+*.bin
+*.elf
+*.o
+*.rmeta
+*.zip
+!alphabet.zip
+!program.zip
+__pycache__/
+build/
+*.log
+*.key
+.env
+
