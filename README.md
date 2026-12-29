@@ -45,7 +45,7 @@ Cette démo originale utilise le même moteur dans trois salles peuplées de six
 
 ## Développement
 
-**Développement par Codex, l’agent de programmation d’OpenAI.** Sous la direction de [Pierre](https://github.com/mindofillusion), Codex a développé le portage Neo Geo, les bibliothèques Rust du projet et le [compilateur IR68](https://github.com/mindofillusion/ir68) qui cible le Motorola 68000. La révision R24 a été réalisée avec Codex basé sur GPT‑6.
+**Développement par Codex, l’agent de programmation d’OpenAI.** Sous la direction de [mindofillusion](https://github.com/mindofillusion), Codex a développé le portage Neo Geo, les bibliothèques Rust du projet et le [compilateur IR68](https://github.com/mindofillusion/ir68) qui cible le Motorola 68000. La révision R24 a été réalisée avec Codex basé sur GPT‑6.
 
 - [Construction des ROM et réassemblage du programme](docs/construction.md)
 - [Rendu sur 68000 et organisation de la mémoire](docs/moteur.md)
