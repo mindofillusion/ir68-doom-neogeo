@@ -123,6 +123,8 @@ unsafe fn objects_reset(){
  let mut j=0;
  while j<h(BASE+26){pix(STATE+j,0);j+=1}
  let mut q=0;while q<96{out(ACT+q,0);q+=4} put(HP,100);put(ST+28,50);put(ST+30,0);put(ST+32,0);put(ST+34,0);put(ST+36,0);
+ // Inventaire de départ du niveau, deux mots consécutifs SHELL et GOT.
+ out(SHELL,ptr(BASE+52));
 }
 extern "C" {
  fn keyed13(src:i32,dst:i32,stride:i32,nx:i32,ny:i32,dep:i32,u:i32,v:i32,du:i32,dv:i32);

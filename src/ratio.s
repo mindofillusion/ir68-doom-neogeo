@@ -1408,11 +1408,18 @@ render6:
  beq.s 1f
  add.w #5120,120(%a6)
 1:
+ | Tables de segments et de masques, puis pose repos/tir.
  lea 0xbe000,%a0
+ tst.w 0x104956
+ beq.s .Lpistol_pose
+ lea 0xbf800,%a0
+ tst.w 0x10495c
+ beq.s .Lweapon_ready
+.Lpistol_pose:
  tst.w 32(%a6)
- beq.s 1f
+ beq.s .Lweapon_ready
  lea 80(%a0),%a0
-1:
+.Lweapon_ready:
  move.l %a0,132(%a6)
  move.l #0x10b100,108(%a6)
  clr.w 16(%a6)

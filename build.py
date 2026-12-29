@@ -10,24 +10,29 @@ def readcpu(b):
  q=bytearray(b[4096:4096+1048576])
  q[::2],q[1::2]=q[1::2],q[::2]
  return q
-def compile_map(base,data):
+def compile_map(base,data,shotgun):
  cart=bytearray(base)
  assert len(data)==630624
  cart[4096+0x20000:4096+0x20000+len(data):2]=data[1::2]
  cart[4096+0x20001:4096+0x20000+len(data):2]=data[::2]
- extend(cart,data)
+ extend(cart,data,shotgun)
  return cart
 
 def local(base,wad):
  env=runpy.run_path(str(ROOT/'classic.py'),init_globals={'wad':wad})
  data=env['data']
- before=readcpu(compile_map(base,data))
+ # SHOTA0 désigne l'objet au sol. L'arme tenue et la flamme sont deux
+ # images indépendantes, avec leurs propres ancrages dans la vue du joueur.
+ from geometry import weapon_pixels
+ gun,flash=(weapon_pixels(env['decode_patch'](key)) for key in ('SHTGA0','SHTFA0'))
+ shotgun=(gun,gun | flash)
+ before=readcpu(compile_map(base,data,shotgun))
  p=bytearray(0x20000)+data
  lvl=runpy.run_path(str(ROOT/'level.py'),init_globals={'p':p,'things':env['d']['THINGS']})
  for i,h in [(2,88),(4,72),(26,72),(69,48),(83,48),(85,48)]:
   struct.pack_into('>h',p,0x21002+32*i,h)
  for i,h in [(55,-48),(87,-48),(14,0)]:struct.pack_into('>h',p,0x21000+32*i,h)
- cart=compile_map(base,p[0x20000:])
+ cart=compile_map(base,p[0x20000:],shotgun)
  runpy.run_path(str(ROOT/'links.py'),init_globals={**{k:lvl[k] for k in ('mobs','get','sec','edges')},'q':readcpu(cart),'r19':before,'cart':cart})
  runpy.run_path(str(ROOT/'planes.py'),init_globals={'cart':cart})
  axes(cart)

@@ -143,7 +143,7 @@ for j,r in enumerate(nodes):
 assert len(nodes)<=1024
 # Ressources graphiques issues du WAD fourni. Aucun écran préassemblé.
 mapping={2014:'BON1A0',2015:'BON2A0',2035:'BAR1A0',2001:'SHOTA0',2007:'CLIPA0',2011:'STIMA0',2012:'MEDIA0',2018:'ARM1A0',2019:'ARM2A0',2048:'AMMOA0',2049:'SBOXA0',2008:'SHELA0',2028:'COLUA0',48:'ELECA0',35:'CBRAA0'}
-def sprite(key):
+def decode_patch(key):
  pic=lump(key)
  width,height,left,top=S.unpack_from('<hhhh',pic)
  assert width<=128 and height<=160
@@ -156,9 +156,12 @@ def sprite(key):
     assert y+j<height
     pix[x*height+y+j]=pixel(pic[p+3+j],x,y+j)
    p+=4+n
+ return S.pack('>HHhh',width,height,left,top)+pix
+
+def sprite(key):
  if len(data)&1:data.append(0)
  loc=0x20000+len(data)
- data.extend(S.pack('>HHhh',width,height,left,top)+pix)
+ data.extend(decode_patch(key))
  return loc
 gfx={k:sprite(v) for k,v in mapping.items() if v.encode() in idx}
 items=[]

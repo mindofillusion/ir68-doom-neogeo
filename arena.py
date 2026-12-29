@@ -38,6 +38,8 @@ def arena(base,compile_map,readcpu):
   put(0xa000+4*i,'hh',round(math.cos(a)*4096),round(math.sin(a)*4096))
  for y in range(84):put(0xa400+2*y,'H',round(60*256/abs(y-41.5)))
  put(0,'IhhHHHHIIHH',0x49523638,3500,-4740,128,29,88,12,0x50000,len(data),1,0)
+ # Huit cartouches et fusil disponible dès le départ de la démo.
+ put(52,'HH',8,1)
  # Une seule séparation binaire par jonction.
  for i,(x,r,l) in enumerate([(3072,32768+30,32768+70),(3328,32768+29,0)]):
   put(0xc000+16*i,'hhhhHH',x,0,0,256,r,l)
@@ -80,7 +82,8 @@ def arena(base,compile_map,readcpu):
     if i<2 and a<8+y//2 and y>6:value=0x31+int(a<9)+int(a<3)
     if i==2 and y<12 and a<12-y:value=0x23
     data[start+8+40*x+y]=value
- cart=compile_map(base,data)
+ from shotgun import poses
+ cart=compile_map(base,data,poses())
  q=readcpu(cart)
  def setq(i,f,*v):struct.pack_into('>'+f,q,i,*v)
  for k,j in enumerate(rooms):

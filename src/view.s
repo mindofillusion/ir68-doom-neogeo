@@ -479,6 +479,7 @@ _ZN4view13objects_reset17h5081b41312b01a78E:
 	move.w	#0, 0x100228
 	move.w	#0, 0x10022a
 	move.w	#0, 0x10022c
+	move.l	0x20034, 0x104952
 	movem.l	(0,%sp), %d2-%d3
 	adda.l	#8, %sp
 	rts

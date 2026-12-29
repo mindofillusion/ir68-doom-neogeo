@@ -1,7 +1,25 @@
 from pathlib import Path
 NORMALS19=((128,-32),(-128,96),(248,0),(168,32),(136,64),(-128,-96),(-128,-32),(0,-248),(-64,128),(64,128),(-40,-288),(-608,0),(64,-40),(224,96),(-280,-40),(-64,-136),(-496,0),(-248,-96))
 import sys
-def extend(cart,assets):
+def weapon_pixels(patch):
+ """Convertir une pose 320 × 168 en pixels opaques de la grille 80 × 84."""
+ import struct
+ w,h,ox,oy=struct.unpack_from('>HHhh',patch)
+ if not (4<=w<=128 and 2<=h<=160 and len(patch)>=8+w*h):
+  raise ValueError("Pose d’arme invalide")
+ left=(-ox)>>2
+ top=(-oy)>>1
+ du=(w<<8)//(w>>2)
+ dv=(h<<8)//(h>>1)
+ pixels={}
+ for x in range(max(0,left),min(left+(w>>2),80)):
+  base=8+(((x-left)*du)>>8)*h
+  for y in range(max(0,top),min(84,top+(h>>1))):
+   colour=patch[base+(((y-top)*dv)>>8)]
+   if colour!=255:pixels[x,y]=colour
+ return pixels
+
+def extend(cart,assets,shotgun):
  import struct
  # Chaque milieu de triplet SCB1 laisse les bits 2 et 3 libres.
  # La transparence 255 ne peut apparaître que sur les objets non copiés.
@@ -340,7 +358,6 @@ def extend(cart,assets):
    struct.pack_into('>H',p,e+22,b|(p[e+23]&1)|(0x8000 if 1 in p[e+24:e+26] else 0))
  assert len(vertices)<=416
  bank.extend(w)
- # Découper uniquement les pixels opaques des trois sprites d'arme.
  assert 0x105200+sum(12*struct.unpack_from('>H',p,0x21010+j*32)[0] for j in range(88))<=0x107100
  # Lien direct aux blocs RAM. Garder le drapeau sans paroi dans
  # l'octet haut de l'adresse, comme pour le lien cartouche.
@@ -353,27 +370,22 @@ def extend(cart,assets):
     assert 0x21000<=loc<0x21b00 and not loc%32
     struct.pack_into('>I',p,e+28,(nxt&0xff000000)|struct.unpack_from('>I',p,loc+28)[0])
  # Un index de segments opaques par paire, sans code SCB ni couleur physique.
- arms=[{},{}]
- for i in range(3):
-  src=struct.unpack_from('>I',p,0x20020+4*i)[0]
-  w,h,ox,oy=struct.unpack_from('>HHhh',p,src)
-  l=(-ox)>>2;top=(-oy)>>1
-  du=(w<<8)//(w>>2);dv=(h<<8)//(h>>1)
-  for x in range(max(0,l),min(l+(w>>2),80)):
-   base=src+8+(((x-l)*du)>>8)*h
-   start=max(0,top);end=min(84,top+(h>>1))
-   mask=[(y,p[base+(((y-top)*dv)>>8)]) for y in range(start,end)]
-   for y,colour in mask:
-    if colour!=255:arms[int(bool(i))][x,y]=colour
+ idle,fire,flash=(weapon_pixels(memoryview(p)[struct.unpack_from('>I',p,0x20020+4*i)[0]:])
+                  for i in range(3))
+ # Deux poses par arme. La seconde table laisse libres les tables de sol.
+ arms=(idle,fire | flash,*shotgun)
+ assert len(arms)==4 and all(arms)
+ assert not any(p[0xbf800:0xbf8a0]) and not any(p[0xbfc00:0xbfca0])
  at=0xbe500
  for i,pixels in enumerate(arms):
+  table=(0xbe000 if i<2 else 0xbf800)+80*(i%2)
   for x in range(0,80,2):
    data=bytearray()
    for k in (x,x+1):
     tail=84
     while tail and (k,tail-1) in pixels:tail-=1
     assert tail>0
-    p[0xbe400+80*i+k]=tail
+    p[table+1024+k]=tail
     y=0
     while y<84:
      if (k,y) not in pixels:y+=1;continue
@@ -384,8 +396,8 @@ def extend(cart,assets):
      if len(data)%2:data.append(0)
    if data:
     data.extend(bytes((255,255)))
-    assert at+len(data)<=0xc0000
-    struct.pack_into('>H',p,0xbe000+80*i+x,at-0xbe000)
+    assert at+len(data)<=0xbf800
+    struct.pack_into('>H',p,table+x,at-0xbe000)
     p[at:at+len(data)]=data;at+=len(data)
  # Les objets sont rangés dans les cellules dont le carré élargi peut les toucher.
  count=struct.unpack_from('>H',p,0x2001a)[0]

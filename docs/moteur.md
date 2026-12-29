@@ -16,7 +16,7 @@ Les premiers tests portaient sur le dessin des colonnes de [Doom8088ST de Frenke
 
 Sur Neo Geo, attribuer un sprite à chaque morceau de mur pose un problème dans les pièces chargées. Sur 367 vues d’essai, **149 auraient dépassé la limite de 96 sprites par ligne**. La pire en aurait demandé 149 sur une seule ligne. Cette estimation arrondit les longueurs au multiple de 16 pixels supérieur sans réduction verticale.
 
-La R23 découpe les 320 pixels de l’écran en 80 bandes fixes. Une seule bande peut contenir le plafond, le linteau d’une porte, le mur de la pièce suivante et le sol aux pieds du joueur. Le nombre de bandes reste le même dans le plus étroit des couloirs et dans la salle la plus chargée.
+Le moteur découpe les 320 pixels de l’écran en 80 bandes fixes. Une seule bande peut contenir le plafond, le linteau d’une porte, le mur de la pièce suivante et le sol aux pieds du joueur. Le nombre de bandes reste le même dans le plus étroit des couloirs et dans la salle la plus chargée.
 
 ## Parcours des secteurs
 
@@ -55,6 +55,14 @@ Galerie 68 et E1M1 utilisent les mêmes 2 Mio de motifs graphiques. Ces motifs r
 
 Le prix de cette méthode se voit dans les [captures de départ](../README.md). La palette est ramenée à seize familles de quatre intensités, et deux bandes voisines partagent des attributs de couleur. On perd une partie des nuances du jeu PC, en particulier dans les zones sombres.
 
+## Armes à l’écran
+
+En R24, [classic.py](../classic.py) décode séparément le fusil au sol (`SHOTA0`), le fusil en main (`SHTGA0`) et la flamme (`SHTFA0`). Le pistolet et le fusil passent par la même fonction de projection dans [geometry.py](../geometry.py). Elle tient compte du point d’ancrage et de la transparence de chaque image. La pose au repos comporte 320 pixels opaques sur la grille de rendu, celle du tir 410.
+
+La R24 conserve la cadence de tir du prototype et utilise deux poses par arme. Le cycle complet de réarmement du jeu PC reste absent. Galerie 68 fournit ses propres poses dans [shotgun.py](../shotgun.py).
+
+La sélection de l’arme et l’état du tir déterminent ensemble la table des segments opaques et le masque à appliquer au décor. Les deux chemins de rendu, immédiat et différé, lisent cette même table. Une attaque sans cartouche ne produit aucune flamme de fusil. Les tables supplémentaires tiennent dans la banque fixe sans augmenter la taille de la ROM.
+
 ## Animation et combats
 
 Les quatre soldats zombies et les deux Imps ont chacun leur rythme d’animation. Les poses A à D servent à marcher, E et F à tirer. Le constructeur décode les douze images frontales colonne par colonne en conservant la transparence. Il les place à la fin des deux premières banques commutables. Chaque pose a ses dimensions et son point d’ancrage. La zone que le joueur peut toucher reste stable d’une pose à l’autre.
@@ -72,6 +80,8 @@ Une attaque ennemie retire huit points, dont trois au plus peuvent être absorb�
 | 0x020000 | En-tête de niveau et paramètres |
 | 0x020400 | Pointeurs des poses par acteur et phase |
 | 0x021000 | Fiches des 88 secteurs réservés |
+| 0x0be000 et 0x0be400 | Segments et masques du pistolet |
+| 0x0bf800 et 0x0bfc00 | Segments et masques du fusil |
 | 0x100208 | État du joueur |
 | 0x100300 | Masque de profondeur |
 | 0x102000 | Colonnes de couleur |
