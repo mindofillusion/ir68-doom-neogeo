@@ -56,3 +56,7 @@ Cette démo originale utilise le même moteur dans trois salles peuplées de six
 - **id Software** — [DOOM](https://github.com/id-Software/DOOM), ses niveaux et ses graphismes.
 - **Frenkel Smeijers** — [Doom8088](https://github.com/FrenkelS/Doom8088), [Doom8088ST](https://github.com/FrenkelS/Doom8088ST/tree/1b359d393c3cb51251e36e817ea349c0b7f33630) pour les premiers essais sur 68000 et [Doom64KB](https://github.com/FrenkelS/Doom64KB/releases/tag/v20260718) pour le modèle de distribution MAME.
 - [Chocolate Doom](https://github.com/chocolate-doom/chocolate-doom) pour la capture PC, [Geolith](https://github.com/libretro/geolith-libretro) et [MAME](https://www.mamedev.org/) pour les essais Neo Geo.
+
+## Licence
+
+La [licence MIT](LICENSE) couvre le code et la documentation créés pour ce portage Neo Geo. Les contributions de tiers restent soumises à leurs licences respectives. Cette licence ne couvre pas les éléments de DOOM, notamment les niveaux, les graphismes et les sons, y compris lorsqu’ils sont intégrés aux ROM.
